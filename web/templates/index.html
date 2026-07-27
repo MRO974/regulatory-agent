@@ -2,157 +2,24 @@
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Regulatory Agent</title>
+    <title>Regulatory Agent - Test</title>
     <script src="https://d3js.org/d3.v7.min.js"></script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-            background: #0a0a0f;
-            color: #e0e0e0;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            display: flex;
-            height: 100vh;
-            overflow: hidden;
-        }
-
-        #graph-container {
-            flex: 3;
-            height: 100vh;
-            background: #0a0a0f;
-            position: relative;
-        }
-        #graph-container svg {
-            display: block;
-            width: 100%;
-            height: 100%;
-        }
-
-        #sidebar {
-            width: 380px;
-            background: #14141e;
-            border-left: 1px solid #2d2d44;
-            padding: 24px 20px;
-            overflow-y: auto;
-            display: flex;
-            flex-direction: column;
-            gap: 16px;
-        }
-
-        #sidebar h2 {
-            font-size: 18px;
-            font-weight: 600;
-            color: #f0f0f0;
-            border-bottom: 2px solid #2d2d44;
-            padding-bottom: 12px;
-            margin-bottom: 4px;
-        }
-
-        .task-card {
-            background: #1a1a2e;
-            border: 1px solid #2d2d44;
-            border-radius: 12px;
-            padding: 14px 16px;
-            transition: all 0.15s ease;
-        }
-        .task-card:hover {
-            background: #22223a;
-            border-color: #4a4a6a;
-        }
-
-        .task-type {
-            font-size: 13px;
-            font-weight: 600;
-            color: #b0b0d0;
-            margin-bottom: 4px;
-        }
-        .task-type .badge {
-            display: inline-block;
-            font-size: 11px;
-            font-weight: 500;
-            padding: 2px 10px;
-            border-radius: 20px;
-            background: #2d2d44;
-            color: #b0b0d0;
-            margin-left: 8px;
-        }
-        .task-desc {
-            font-size: 14px;
-            color: #e0e0e0;
-            margin: 6px 0 12px 0;
-            line-height: 1.4;
-        }
-        .task-actions {
-            display: flex;
-            gap: 10px;
-        }
-        .btn {
-            padding: 6px 18px;
-            border: none;
-            border-radius: 6px;
-            font-size: 13px;
-            font-weight: 500;
-            cursor: pointer;
-            transition: all 0.15s ease;
-        }
+        body { background: #0a0a0f; color: #e0e0e0; font-family: sans-serif; display: flex; height: 100vh; }
+        #graph-container { flex: 3; height: 100vh; background: #0a0a0f; }
+        #sidebar { width: 380px; background: #14141e; border-left: 1px solid #2d2d44; padding: 24px 20px; overflow-y: auto; }
+        #sidebar h2 { font-size: 18px; font-weight: 600; color: #f0f0f0; border-bottom: 2px solid #2d2d44; padding-bottom: 12px; }
+        .task-card { background: #1a1a2e; border: 1px solid #2d2d44; border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; }
+        .btn { padding: 6px 18px; border: none; border-radius: 6px; font-size: 13px; font-weight: 500; cursor: pointer; }
         .btn-approve { background: #38a169; color: #fff; }
-        .btn-approve:hover { background: #2f855a; transform: scale(1.02); }
         .btn-reject { background: #e53e3e; color: #fff; }
-        .btn-reject:hover { background: #c53030; transform: scale(1.02); }
-
-        .empty-state {
-            color: #666;
-            font-size: 14px;
-            text-align: center;
-            padding: 30px 0;
-            border: 2px dashed #2d2d44;
-            border-radius: 12px;
-        }
-
-        #legend {
-            margin-top: auto;
-            padding-top: 16px;
-            border-top: 1px solid #2d2d44;
-            font-size: 12px;
-            color: #888;
-            display: flex;
-            flex-wrap: wrap;
-            gap: 16px;
-        }
+        .empty-state { color: #666; font-size: 14px; text-align: center; padding: 30px 0; border: 2px dashed #2d2d44; border-radius: 12px; }
+        #legend { margin-top: 20px; padding-top: 16px; border-top: 1px solid #2d2d44; font-size: 12px; color: #888; display: flex; flex-wrap: wrap; gap: 16px; }
         #legend .item { display: flex; align-items: center; gap: 8px; }
         #legend .dot { width: 12px; height: 12px; border-radius: 50%; }
-
-        /* Tooltip D3 */
-        .d3-tooltip {
-            position: absolute;
-            background: #1a1a2e;
-            border: 1px solid #4a4a6a;
-            border-radius: 8px;
-            padding: 10px 14px;
-            font-size: 13px;
-            color: #e0e0e0;
-            pointer-events: none;
-            z-index: 100;
-            box-shadow: 0 8px 20px rgba(0,0,0,0.6);
-        }
-        .d3-tooltip h4 { font-weight: 600; margin-bottom: 2px; color: #fff; }
-        .d3-tooltip .sub { color: #888; font-size: 12px; }
-
-        /* Logs en bas de la sidebar (pour debug) */
-        #log-area {
-            margin-top: 12px;
-            padding-top: 12px;
-            border-top: 1px solid #2d2d44;
-            font-size: 11px;
-            color: #555;
-            max-height: 120px;
-            overflow-y: auto;
-            font-family: monospace;
-        }
-        #log-area .log-entry {
-            padding: 2px 0;
-            border-bottom: 1px solid #1a1a2e;
-        }
+        #log-area { margin-top: 20px; padding-top: 12px; border-top: 1px solid #2d2d44; font-size: 11px; color: #555; max-height: 120px; overflow-y: auto; font-family: monospace; }
+        #log-area .log-entry { padding: 2px 0; border-bottom: 1px solid #1a1a2e; }
         #log-area .log-entry .time { color: #666; }
         #log-area .log-entry .msg { color: #aaa; }
         #log-area .log-entry.error .msg { color: #e53e3e; }
@@ -160,13 +27,10 @@
     </style>
 </head>
 <body>
-
     <div id="graph-container"></div>
-
     <div id="sidebar">
         <h2>📋 Validation</h2>
         <div id="pending-list"><div class="empty-state">⏳ Chargement...</div></div>
-
         <div id="legend">
             <span class="item"><span class="dot" style="background:#4f8cf7;"></span> Obligation</span>
             <span class="item"><span class="dot" style="background:#38a169;"></span> Norme</span>
@@ -174,14 +38,27 @@
             <span class="item"><span class="dot" style="background:#9f7aea;"></span> Guide</span>
             <span class="item" style="color:#666;">● taille = poids</span>
         </div>
-
         <div id="log-area">
-            <div class="log-entry"><span class="time">[init]</span> <span class="msg">Chargement de l'interface...</span></div>
+            <div class="log-entry"><span class="time">[init]</span> <span class="msg">Chargement...</span></div>
         </div>
     </div>
 
     <script>
-        // --- Gestion des logs dans l'interface ---
+        // === DONNÉES DE TEST (3 nœuds) ===
+        const TEST_DATA = {
+            nodes: [
+                { id: "node1", title: "RGPD", ref: "RGPD", theme: "numerique", weight: 95, source: "eurlex" },
+                { id: "node2", title: "NIS2", ref: "NIS2", theme: "numerique", weight: 85, source: "eurlex" },
+                { id: "node3", title: "ANSSI", ref: "ANSSI", theme: "numerique", weight: 80, source: "anssi" }
+            ],
+            links: [
+                { source: "node1", target: "node2", type: "se_chevauche", label: "RGPD / NIS2" },
+                { source: "node1", target: "node3", type: "cite", label: "ANSSI renforce RGPD" }
+            ]
+        };
+
+        let graphData = TEST_DATA;  // on utilise les données de test
+
         function addLog(msg, type = 'info') {
             const area = document.getElementById('log-area');
             const entry = document.createElement('div');
@@ -193,105 +70,11 @@
             console.log(`[${type}] ${msg}`);
         }
 
-        // --- Variables globales ---
-        let graphData = { nodes: [], links: [] };
-
-        // --- Chargement du graphe ---
-        async function loadGraph() {
-            addLog('Chargement du graphe...', 'info');
-            try {
-                const resp = await fetch('/api/graph');
-                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-                graphData = await resp.json();
-                addLog(`✅ Graphe chargé : ${graphData.nodes.length} nœuds, ${graphData.links.length} liens`, 'success');
-                renderGraph();
-            } catch (e) {
-                addLog(`❌ Erreur chargement graphe: ${e.message}`, 'error');
-                console.error(e);
-            }
-        }
-
-        // --- Chargement des tâches en attente ---
-        async function loadPending() {
-            addLog('Chargement des tâches...', 'info');
-            try {
-                const resp = await fetch('/api/pending');
-                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-                const tasks = await resp.json();
-                const container = document.getElementById('pending-list');
-                if (tasks.length === 0) {
-                    container.innerHTML = '<div class="empty-state">✅ Aucune tâche en attente.</div>';
-                    addLog('✅ Aucune tâche en attente', 'success');
-                    return;
-                }
-                container.innerHTML = tasks.map(t => `
-                    <div class="task-card">
-                        <div class="task-type">
-                            ${t.type === 'link_proposal' ? '🔗 Proposition de lien' : '🔔 Alerte réglementaire'}
-                            <span class="badge">Priorité ${t.priority}</span>
-                        </div>
-                        <div class="task-desc">${t.data.label || t.data.summary || t.data.ref}</div>
-                        <div class="task-actions">
-                            <button class="btn btn-approve" onclick="approve('${t.id}')">✅ Approuver</button>
-                            <button class="btn btn-reject" onclick="reject('${t.id}')">❌ Rejeter</button>
-                        </div>
-                    </div>
-                `).join('');
-                addLog(`📋 ${tasks.length} tâches chargées`, 'info');
-            } catch (e) {
-                addLog(`❌ Erreur chargement tâches: ${e.message}`, 'error');
-                console.error(e);
-            }
-        }
-
-        // --- Approbation ---
-        async function approve(id) {
-            addLog(`⏳ Approuver ${id}...`, 'info');
-            try {
-                const resp = await fetch(`/api/approve/${id}`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({})
-                });
-                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-                const data = await resp.json();
-                addLog(`✅ Approuvé: ${JSON.stringify(data)}`, 'success');
-                await loadPending();
-                await loadGraph();
-            } catch (e) {
-                addLog(`❌ Erreur approbation: ${e.message}`, 'error');
-                alert('Erreur: ' + e.message);
-            }
-        }
-
-        // --- Rejet ---
-        async function reject(id) {
-            addLog(`⏳ Rejeter ${id}...`, 'info');
-            try {
-                const resp = await fetch(`/api/reject/${id}`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({})
-                });
-                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-                const data = await resp.json();
-                addLog(`❌ Rejeté: ${JSON.stringify(data)}`, 'info');
-                await loadPending();
-                await loadGraph();
-            } catch (e) {
-                addLog(`❌ Erreur rejet: ${e.message}`, 'error');
-                alert('Erreur: ' + e.message);
-            }
-        }
-
-        // --- Rendu du graphe (fond noir, boules claires) ---
         function renderGraph() {
-            addLog('Rendu du graphe...', 'info');
             const container = document.getElementById('graph-container');
             const width = container.clientWidth;
             const height = container.clientHeight;
 
-            // Nettoyer l'ancien SVG
             d3.select("#graph-container svg").remove();
 
             if (!graphData.nodes || graphData.nodes.length === 0) {
@@ -299,49 +82,39 @@
                 return;
             }
 
+            addLog(`🎨 Rendu avec ${graphData.nodes.length} nœuds`, 'info');
+
             const svg = d3.select("#graph-container")
                 .append("svg")
                 .attr("viewBox", `0 0 ${width} ${height}`)
-                .style("background", "#0a0a0f");
+                .style("background", "#0a0a0f")
+                .style("width", "100%")
+                .style("height", "100%");
 
             const g = svg.append("g");
 
-            // Simulation
             const simulation = d3.forceSimulation(graphData.nodes)
-                .force("link", d3.forceLink(graphData.links).id(d => d.id).distance(180))
-                .force("charge", d3.forceManyBody().strength(-400))
+                .force("link", d3.forceLink(graphData.links).id(d => d.id).distance(200))
+                .force("charge", d3.forceManyBody().strength(-300))
                 .force("center", d3.forceCenter(width/2, height/2))
-                .force("collide", d3.forceCollide().radius(d => Math.sqrt(d.weight) * 0.7 + 14));
+                .force("collide", d3.forceCollide().radius(d => 30));
 
-            // Liens (gris sombre)
             const link = g.append("g")
                 .selectAll("line")
                 .data(graphData.links)
                 .enter().append("line")
                 .attr("stroke", "#4a4a6a")
                 .attr("stroke-opacity", 0.6)
-                .attr("stroke-width", 1.5);
-
-            // Nœuds (cercles blancs/colorés selon thème)
-            const colorMap = {
-                'assurances': '#ed8936',
-                'securite': '#e53e3e',
-                'sante': '#38a169',
-                'numerique': '#4f8cf7',
-                'environnement': '#48bb78',
-                'energie': '#ed64a6',
-                'qualite': '#9f7aea',
-                'autre': '#a0aec0'
-            };
+                .attr("stroke-width", 2);
 
             const node = g.append("g")
                 .selectAll("circle")
                 .data(graphData.nodes)
                 .enter().append("circle")
-                .attr("r", d => Math.sqrt(d.weight) * 0.7 + 10)
-                .attr("fill", d => colorMap[d.theme] || '#ffffff')
+                .attr("r", 25)
+                .attr("fill", "#4f8cf7")
                 .attr("stroke", "#ffffff")
-                .attr("stroke-width", 1.5)
+                .attr("stroke-width", 2)
                 .style("cursor", "pointer")
                 .call(d3.drag()
                     .on("start", (e,d) => { if (!e.active) simulation.alphaTarget(0.3).restart(); d.fx = d.x; d.fy = d.y; })
@@ -349,19 +122,17 @@
                     .on("end", (e,d) => { if (!e.active) simulation.alphaTarget(0); d.fx = null; d.fy = null; })
                 );
 
-            // Tooltip
-            const tooltip = d3.select("body").append("div")
-                .attr("class", "d3-tooltip")
-                .style("display", "none");
+            const label = g.append("g")
+                .selectAll("text")
+                .data(graphData.nodes)
+                .enter().append("text")
+                .text(d => d.title)
+                .attr("fill", "#fff")
+                .attr("font-size", "12px")
+                .attr("text-anchor", "middle")
+                .attr("dy", "0.35em")
+                .style("pointer-events", "none");
 
-            node.on("mouseover", (e,d) => {
-                tooltip.html(`<h4>${d.title}</h4><div class="sub">${d.ref} · Poids ${d.weight}</div>`)
-                    .style("display", "block")
-                    .style("left", (e.pageX + 12) + "px")
-                    .style("top", (e.pageY - 10) + "px");
-            }).on("mouseout", () => tooltip.style("display", "none"));
-
-            // Mise à jour de la simulation
             simulation.on("tick", () => {
                 link
                     .attr("x1", d => d.source.x)
@@ -371,19 +142,56 @@
                 node
                     .attr("cx", d => d.x)
                     .attr("cy", d => d.y);
+                label
+                    .attr("x", d => d.x)
+                    .attr("y", d => d.y);
             });
 
-            addLog(`✅ Graphe rendu avec ${graphData.nodes.length} nœuds`, 'success');
+            addLog('✅ Rendu terminé', 'success');
         }
 
-        // --- Redimensionnement ---
-        window.addEventListener('resize', () => {
-            renderGraph();
-        });
+        window.addEventListener('resize', renderGraph);
+        renderGraph();
 
-        // --- INIT ---
-        addLog('🚀 Initialisation de l\'agent...', 'info');
-        loadGraph();
+        // Charger les tâches en attente (pour la sidebar)
+        async function loadPending() {
+            try {
+                const resp = await fetch('/api/pending');
+                const tasks = await resp.json();
+                const container = document.getElementById('pending-list');
+                if (tasks.length === 0) {
+                    container.innerHTML = '<div class="empty-state">✅ Aucune tâche en attente.</div>';
+                    return;
+                }
+                container.innerHTML = tasks.map(t => `
+                    <div class="task-card">
+                        <div style="font-weight:bold;">${t.type === 'link_proposal' ? '🔗 Proposition de lien' : '🔔 Alerte'}</div>
+                        <div style="font-size:13px;color:#aaa;">${t.data.label || t.data.summary || t.data.ref}</div>
+                        <div>
+                            <button class="btn btn-approve" onclick="approve('${t.id}')">✅ Approuver</button>
+                            <button class="btn btn-reject" onclick="reject('${t.id}')">❌ Rejeter</button>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        async function approve(id) {
+            try {
+                await fetch(`/api/approve/${id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+                loadPending();
+            } catch (e) { alert('Erreur: ' + e.message); }
+        }
+
+        async function reject(id) {
+            try {
+                await fetch(`/api/reject/${id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+                loadPending();
+            } catch (e) { alert('Erreur: ' + e.message); }
+        }
+
         loadPending();
     </script>
 </body>
