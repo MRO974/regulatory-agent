@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Regulatory Agent - Test</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        body { background: #0a0a0f; color: #e0e0e0; font-family: sans-serif; margin:0; display:flex; height:100vh; }
+        #graph-container { flex:3; height:100vh; position:relative; }
+        #sidebar { flex:1; background: #14141e; padding:20px; overflow-y:auto; border-left:1px solid #222; }
+        .pending-item { background: #1e1e2e; padding:12px; margin:8px 0; border-radius:8px; border-left:3px solid #feca57; }
+        .btn { padding:6px 16px; border:none; border-radius:4px; cursor:pointer; margin:4px; }
+        .btn-approve { background: #1dd1a1; color:#000; }
+        .btn-reject { background: #ff6b6b; color:#fff; }
+        .node { cursor:pointer; }
+        .tooltip { position:absolute; background:#1e1e2e; border:1px solid #444; border-radius:8px; padding:10px; pointer-events:none; }
+        .badge { background:#2d2d44; padding:2px 8px; border-radius:12px; font-size:12px; }
+    </style>
+</head>
+<body>
+    <div id="graph-container"></div>
+    <div id="sidebar">
+        <h2>📋 Validation</h2>
+        <div id="pending-list">Chargement...</div>
+        <hr style="border-color:#222;margin:20px 0;">
+        <div style="font-size:12px;color:#666;">
+            📌 Cliquez sur un nœud pour voir ses infos.<br>
+            ✅ Approuver un lien l'ajoute au graphe.
+        </div>
+    </div>
+
+    <script>
+        let graphData = { nodes: [], links: [] };
+
+        async function loadGraph() {
+            const resp = await fetch('/api/graph');
+            graphData = await resp.json();
+            renderGraph();
+        }
+
+        async function loadPending() {
+            const resp = await fetch('/api/pending');
+            const tasks = await resp.json();
+            const container = document.getElementById('pending-list');
+            if (tasks.length === 0) {
+                container.innerHTML = '<p style="color:#888;">✅ Aucune tâche en attente.</p>';
+                return;
+            }
+            container.innerHTML = tasks.map(t => `
+                <div class="pending-item">
+                    <div style="font-weight:bold;">${t.type === 'link_proposal' ? '🔗 Proposition de lien' : '🔔 Alerte'}</div>
+                    <div style="font-size:13px;color:#aaa;">${t.data.label || t.data.summary || t.data.ref}</div>
+                    <div>
+                        <button class="btn btn-approve" onclick="approve('${t.id}')">✅ Approuver</button>
+                        <button class="btn btn-reject" onclick="reject('${t.id}')">❌ Rejeter</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function approve(id) {
+            await fetch(`/api/approve/${id}`, { method: 'POST' });
+            loadPending();
+            loadGraph();
+        }
+
+        async function reject(id) {
+            await fetch(`/api/reject/${id}`, { method: 'POST' });
+            loadPending();
+        }
+
+        function renderGraph() {
+            d3.select("#graph-container svg").remove();
+            const container = document.getElementById('graph-container');
+            const width = container.clientWidth;
+            const height = container.clientHeight;
+
+            const svg = d3.select("#graph-container")
+                .append("svg")
+                .attr("width", width)
+                .attr("height", height)
+                .style("background", "#0a0a0f");
+
+            const g = svg.append("g");
+
+            const simulation = d3.forceSimulation(graphData.nodes)
+                .force("link", d3.forceLink(graphData.links).id(d => d.id).distance(200))
+                .force("charge", d3.forceManyBody().strength(-400))
+                .force("center", d3.forceCenter(width/2, height/2));
+
+            const link = g.append("g")
+                .selectAll("line")
+                .data(graphData.links)
+                .enter().append("line")
+                .attr("stroke", "#48dbfb")
+                .attr("stroke-opacity", 0.4)
+                .attr("stroke-width", 2);
+
+            const node = g.append("g")
+                .selectAll("circle")
+                .data(graphData.nodes)
+                .enter().append("circle")
+                .attr("r", d => Math.sqrt(d.weight) * 0.8 + 8)
+                .attr("fill", d => d.theme === 'assurances' ? '#feca57' : d.theme === 'securite' ? '#ff6b6b' : '#48dbfb')
+                .attr("stroke", "#fff")
+                .attr("stroke-width", 1)
+                .call(d3.drag()
+                    .on("start", (e,d) => { if (!e.active) simulation.alphaTarget(0.3).restart(); d.fx = d.x; d.fy = d.y; })
+                    .on("drag", (e,d) => { d.fx = e.x; d.fy = e.y; })
+                    .on("end", (e,d) => { if (!e.active) simulation.alphaTarget(0); d.fx = null; d.fy = null; })
+                );
+
+            const tooltip = d3.select("body").append("div")
+                .style("position", "absolute")
+                .style("background", "#1e1e2e")
+                .style("border", "1px solid #444")
+                .style("border-radius", "8px")
+                .style("padding", "10px")
+                .style("pointer-events", "none")
+                .style("display", "none");
+
+            node.on("mouseover", (e,d) => {
+                tooltip.html(`<strong>${d.title}</strong><br>${d.ref} | Poids: ${d.weight}`)
+                    .style("left", (e.pageX + 10)+"px")
+                    .style("top", (e.pageY - 10)+"px")
+                    .style("display", "block");
+            }).on("mouseout", () => tooltip.style("display", "none"));
+
+            simulation.on("tick", () => {
+                link
+                    .attr("x1", d => d.source.x)
+                    .attr("y1", d => d.source.y)
+                    .attr("x2", d => d.target.x)
+                    .attr("y2", d => d.target.y);
+                node
+                    .attr("cx", d => d.x)
+                    .attr("cy", d => d.y);
+            });
+        }
+
+        window.addEventListener('resize', loadGraph);
+        loadGraph();
+        loadPending();
+    </script>
+</body>
+</html>
