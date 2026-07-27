@@ -80,7 +80,11 @@
         async function approve(id) {
             logDebug(`⏳ Approuver ${id}...`);
             try {
-                const resp = await fetch(`/api/approve/${id}`, { method: 'POST' });
+                const resp = await fetch(`/api/approve/${id}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({})
+                });
                 if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
                 const data = await resp.json();
                 logDebug(`✅ Approuvé: ${JSON.stringify(data)}`);
@@ -95,7 +99,11 @@
         async function reject(id) {
             logDebug(`⏳ Rejeter ${id}...`);
             try {
-                const resp = await fetch(`/api/reject/${id}`, { method: 'POST' });
+                const resp = await fetch(`/api/reject/${id}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({})
+                });
                 if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
                 const data = await resp.json();
                 logDebug(`❌ Rejeté: ${JSON.stringify(data)}`);
@@ -108,7 +116,7 @@
         }
 
         function renderGraph() {
-            // (même code que précédent, mais je le remets en entier)
+            // (même code que précédent)
             d3.select("#graph-container svg").remove();
             const container = document.getElementById('graph-container');
             const width = container.clientWidth;
