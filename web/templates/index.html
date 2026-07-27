@@ -7,47 +7,63 @@
     <script src="https://d3js.org/d3.v7.min.js"></script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: #f5f7fa; color: #1a202c; display: flex; height: 100vh; overflow: hidden; }
+        body {
+            background: #0a0a0f;
+            color: #e0e0e0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
 
-        /* Conteneur du graphe */
-        #graph-container { flex: 3; height: 100vh; background: #ffffff; position: relative; }
-        #graph-container svg { display: block; width: 100%; height: 100%; }
+        #graph-container {
+            flex: 3;
+            height: 100vh;
+            background: #0a0a0f;
+            position: relative;
+        }
+        #graph-container svg {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
 
-        /* Sidebar sobre */
         #sidebar {
             width: 380px;
-            background: #ffffff;
-            border-left: 1px solid #e2e8f0;
-            padding: 28px 24px;
+            background: #14141e;
+            border-left: 1px solid #2d2d44;
+            padding: 24px 20px;
             overflow-y: auto;
             display: flex;
             flex-direction: column;
-            gap: 20px;
+            gap: 16px;
         }
 
         #sidebar h2 {
             font-size: 18px;
             font-weight: 600;
-            color: #2d3748;
-            letter-spacing: -0.01em;
-            border-bottom: 2px solid #edf2f7;
+            color: #f0f0f0;
+            border-bottom: 2px solid #2d2d44;
             padding-bottom: 12px;
-            margin-bottom: 8px;
+            margin-bottom: 4px;
         }
 
         .task-card {
-            background: #f7fafc;
-            border: 1px solid #edf2f7;
+            background: #1a1a2e;
+            border: 1px solid #2d2d44;
             border-radius: 12px;
-            padding: 16px 18px;
+            padding: 14px 16px;
             transition: all 0.15s ease;
         }
-        .task-card:hover { background: #f0f4f8; border-color: #cbd5e0; }
+        .task-card:hover {
+            background: #22223a;
+            border-color: #4a4a6a;
+        }
 
         .task-type {
             font-size: 13px;
             font-weight: 600;
-            color: #4a5568;
+            color: #b0b0d0;
             margin-bottom: 4px;
         }
         .task-type .badge {
@@ -56,13 +72,13 @@
             font-weight: 500;
             padding: 2px 10px;
             border-radius: 20px;
-            background: #edf2f7;
-            color: #2d3748;
+            background: #2d2d44;
+            color: #b0b0d0;
             margin-left: 8px;
         }
         .task-desc {
             font-size: 14px;
-            color: #2d3748;
+            color: #e0e0e0;
             margin: 6px 0 12px 0;
             line-height: 1.4;
         }
@@ -79,27 +95,26 @@
             cursor: pointer;
             transition: all 0.15s ease;
         }
-        .btn-approve { background: #38a169; color: white; }
+        .btn-approve { background: #38a169; color: #fff; }
         .btn-approve:hover { background: #2f855a; transform: scale(1.02); }
-        .btn-reject { background: #e53e3e; color: white; }
+        .btn-reject { background: #e53e3e; color: #fff; }
         .btn-reject:hover { background: #c53030; transform: scale(1.02); }
 
         .empty-state {
-            color: #a0aec0;
+            color: #666;
             font-size: 14px;
             text-align: center;
             padding: 30px 0;
-            border: 2px dashed #e2e8f0;
+            border: 2px dashed #2d2d44;
             border-radius: 12px;
         }
 
-        /* Légende discrète */
         #legend {
             margin-top: auto;
             padding-top: 16px;
-            border-top: 1px solid #edf2f7;
+            border-top: 1px solid #2d2d44;
             font-size: 12px;
-            color: #718096;
+            color: #888;
             display: flex;
             flex-wrap: wrap;
             gap: 16px;
@@ -107,20 +122,41 @@
         #legend .item { display: flex; align-items: center; gap: 8px; }
         #legend .dot { width: 12px; height: 12px; border-radius: 50%; }
 
-        /* Info-bulle D3 */
+        /* Tooltip D3 */
         .d3-tooltip {
             position: absolute;
-            background: white;
-            border: 1px solid #e2e8f0;
-            box-shadow: 0 10px 25px rgba(0,0,0,0.08);
+            background: #1a1a2e;
+            border: 1px solid #4a4a6a;
             border-radius: 8px;
-            padding: 12px 16px;
+            padding: 10px 14px;
             font-size: 13px;
+            color: #e0e0e0;
             pointer-events: none;
             z-index: 100;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.6);
         }
-        .d3-tooltip h4 { font-weight: 600; color: #1a202c; margin-bottom: 2px; }
-        .d3-tooltip .sub { color: #718096; font-size: 12px; }
+        .d3-tooltip h4 { font-weight: 600; margin-bottom: 2px; color: #fff; }
+        .d3-tooltip .sub { color: #888; font-size: 12px; }
+
+        /* Logs en bas de la sidebar (pour debug) */
+        #log-area {
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid #2d2d44;
+            font-size: 11px;
+            color: #555;
+            max-height: 120px;
+            overflow-y: auto;
+            font-family: monospace;
+        }
+        #log-area .log-entry {
+            padding: 2px 0;
+            border-bottom: 1px solid #1a1a2e;
+        }
+        #log-area .log-entry .time { color: #666; }
+        #log-area .log-entry .msg { color: #aaa; }
+        #log-area .log-entry.error .msg { color: #e53e3e; }
+        #log-area .log-entry.success .msg { color: #38a169; }
     </style>
 </head>
 <body>
@@ -129,32 +165,55 @@
 
     <div id="sidebar">
         <h2>📋 Validation</h2>
-        <div id="pending-list"><div class="empty-state">Chargement...</div></div>
+        <div id="pending-list"><div class="empty-state">⏳ Chargement...</div></div>
 
         <div id="legend">
             <span class="item"><span class="dot" style="background:#4f8cf7;"></span> Obligation</span>
             <span class="item"><span class="dot" style="background:#38a169;"></span> Norme</span>
             <span class="item"><span class="dot" style="background:#ed8936;"></span> Recommandation</span>
             <span class="item"><span class="dot" style="background:#9f7aea;"></span> Guide</span>
-            <span class="item" style="color:#a0aec0;">● taille = poids</span>
+            <span class="item" style="color:#666;">● taille = poids</span>
+        </div>
+
+        <div id="log-area">
+            <div class="log-entry"><span class="time">[init]</span> <span class="msg">Chargement de l'interface...</span></div>
         </div>
     </div>
 
     <script>
+        // --- Gestion des logs dans l'interface ---
+        function addLog(msg, type = 'info') {
+            const area = document.getElementById('log-area');
+            const entry = document.createElement('div');
+            entry.className = `log-entry ${type}`;
+            const now = new Date().toLocaleTimeString();
+            entry.innerHTML = `<span class="time">[${now}]</span> <span class="msg">${msg}</span>`;
+            area.appendChild(entry);
+            area.scrollTop = area.scrollHeight;
+            console.log(`[${type}] ${msg}`);
+        }
+
+        // --- Variables globales ---
         let graphData = { nodes: [], links: [] };
 
+        // --- Chargement du graphe ---
         async function loadGraph() {
+            addLog('Chargement du graphe...', 'info');
             try {
                 const resp = await fetch('/api/graph');
                 if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
                 graphData = await resp.json();
+                addLog(`✅ Graphe chargé : ${graphData.nodes.length} nœuds, ${graphData.links.length} liens`, 'success');
                 renderGraph();
             } catch (e) {
-                console.error('Erreur graphe:', e);
+                addLog(`❌ Erreur chargement graphe: ${e.message}`, 'error');
+                console.error(e);
             }
         }
 
+        // --- Chargement des tâches en attente ---
         async function loadPending() {
+            addLog('Chargement des tâches...', 'info');
             try {
                 const resp = await fetch('/api/pending');
                 if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
@@ -162,6 +221,7 @@
                 const container = document.getElementById('pending-list');
                 if (tasks.length === 0) {
                     container.innerHTML = '<div class="empty-state">✅ Aucune tâche en attente.</div>';
+                    addLog('✅ Aucune tâche en attente', 'success');
                     return;
                 }
                 container.innerHTML = tasks.map(t => `
@@ -177,72 +237,111 @@
                         </div>
                     </div>
                 `).join('');
+                addLog(`📋 ${tasks.length} tâches chargées`, 'info');
             } catch (e) {
-                console.error('Erreur tâches:', e);
+                addLog(`❌ Erreur chargement tâches: ${e.message}`, 'error');
+                console.error(e);
             }
         }
 
+        // --- Approbation ---
         async function approve(id) {
+            addLog(`⏳ Approuver ${id}...`, 'info');
             try {
-                await fetch(`/api/approve/${id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+                const resp = await fetch(`/api/approve/${id}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({})
+                });
+                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                const data = await resp.json();
+                addLog(`✅ Approuvé: ${JSON.stringify(data)}`, 'success');
                 await loadPending();
                 await loadGraph();
-            } catch (e) { alert('Erreur: ' + e.message); }
+            } catch (e) {
+                addLog(`❌ Erreur approbation: ${e.message}`, 'error');
+                alert('Erreur: ' + e.message);
+            }
         }
 
+        // --- Rejet ---
         async function reject(id) {
+            addLog(`⏳ Rejeter ${id}...`, 'info');
             try {
-                await fetch(`/api/reject/${id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+                const resp = await fetch(`/api/reject/${id}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({})
+                });
+                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                const data = await resp.json();
+                addLog(`❌ Rejeté: ${JSON.stringify(data)}`, 'info');
                 await loadPending();
                 await loadGraph();
-            } catch (e) { alert('Erreur: ' + e.message); }
+            } catch (e) {
+                addLog(`❌ Erreur rejet: ${e.message}`, 'error');
+                alert('Erreur: ' + e.message);
+            }
         }
 
+        // --- Rendu du graphe (fond noir, boules claires) ---
         function renderGraph() {
-            d3.select("#graph-container svg").remove();
+            addLog('Rendu du graphe...', 'info');
             const container = document.getElementById('graph-container');
             const width = container.clientWidth;
             const height = container.clientHeight;
 
+            // Nettoyer l'ancien SVG
+            d3.select("#graph-container svg").remove();
+
+            if (!graphData.nodes || graphData.nodes.length === 0) {
+                addLog('⚠️ Aucun nœud à afficher', 'error');
+                return;
+            }
+
             const svg = d3.select("#graph-container")
                 .append("svg")
                 .attr("viewBox", `0 0 ${width} ${height}`)
-                .style("background", "#ffffff");
+                .style("background", "#0a0a0f");
 
             const g = svg.append("g");
 
+            // Simulation
             const simulation = d3.forceSimulation(graphData.nodes)
                 .force("link", d3.forceLink(graphData.links).id(d => d.id).distance(180))
-                .force("charge", d3.forceManyBody().strength(-350))
+                .force("charge", d3.forceManyBody().strength(-400))
                 .force("center", d3.forceCenter(width/2, height/2))
-                .force("collide", d3.forceCollide().radius(d => Math.sqrt(d.weight) * 0.6 + 12));
+                .force("collide", d3.forceCollide().radius(d => Math.sqrt(d.weight) * 0.7 + 14));
 
+            // Liens (gris sombre)
             const link = g.append("g")
                 .selectAll("line")
                 .data(graphData.links)
                 .enter().append("line")
-                .attr("stroke", "#a0aec0")
-                .attr("stroke-opacity", 0.5)
+                .attr("stroke", "#4a4a6a")
+                .attr("stroke-opacity", 0.6)
                 .attr("stroke-width", 1.5);
+
+            // Nœuds (cercles blancs/colorés selon thème)
+            const colorMap = {
+                'assurances': '#ed8936',
+                'securite': '#e53e3e',
+                'sante': '#38a169',
+                'numerique': '#4f8cf7',
+                'environnement': '#48bb78',
+                'energie': '#ed64a6',
+                'qualite': '#9f7aea',
+                'autre': '#a0aec0'
+            };
 
             const node = g.append("g")
                 .selectAll("circle")
                 .data(graphData.nodes)
                 .enter().append("circle")
-                .attr("r", d => Math.sqrt(d.weight) * 0.6 + 10)
-                .attr("fill", d => {
-                    const theme = d.theme || 'autre';
-                    if (theme === 'assurances') return '#ed8936';
-                    if (theme === 'securite') return '#e53e3e';
-                    if (theme === 'sante') return '#38a169';
-                    if (theme === 'numerique') return '#4f8cf7';
-                    if (theme === 'environnement') return '#48bb78';
-                    if (theme === 'energie') return '#ed64a6';
-                    if (theme === 'qualite') return '#9f7aea';
-                    return '#a0aec0';
-                })
+                .attr("r", d => Math.sqrt(d.weight) * 0.7 + 10)
+                .attr("fill", d => colorMap[d.theme] || '#ffffff')
                 .attr("stroke", "#ffffff")
-                .attr("stroke-width", 2)
+                .attr("stroke-width", 1.5)
                 .style("cursor", "pointer")
                 .call(d3.drag()
                     .on("start", (e,d) => { if (!e.active) simulation.alphaTarget(0.3).restart(); d.fx = d.x; d.fy = d.y; })
@@ -262,6 +361,7 @@
                     .style("top", (e.pageY - 10) + "px");
             }).on("mouseout", () => tooltip.style("display", "none"));
 
+            // Mise à jour de la simulation
             simulation.on("tick", () => {
                 link
                     .attr("x1", d => d.source.x)
@@ -272,9 +372,17 @@
                     .attr("cx", d => d.x)
                     .attr("cy", d => d.y);
             });
+
+            addLog(`✅ Graphe rendu avec ${graphData.nodes.length} nœuds`, 'success');
         }
 
-        window.addEventListener('resize', loadGraph);
+        // --- Redimensionnement ---
+        window.addEventListener('resize', () => {
+            renderGraph();
+        });
+
+        // --- INIT ---
+        addLog('🚀 Initialisation de l\'agent...', 'info');
         loadGraph();
         loadPending();
     </script>
