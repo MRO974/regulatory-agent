@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
-    <title>Regulatory Agent - Test</title>
+    <title>Regulatory Agent</title>
     <script src="https://d3js.org/d3.v7.min.js"></script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -18,12 +18,6 @@
         #legend { margin-top: 20px; padding-top: 16px; border-top: 1px solid #2d2d44; font-size: 12px; color: #888; display: flex; flex-wrap: wrap; gap: 16px; }
         #legend .item { display: flex; align-items: center; gap: 8px; }
         #legend .dot { width: 12px; height: 12px; border-radius: 50%; }
-        #log-area { margin-top: 20px; padding-top: 12px; border-top: 1px solid #2d2d44; font-size: 11px; color: #555; max-height: 120px; overflow-y: auto; font-family: monospace; }
-        #log-area .log-entry { padding: 2px 0; border-bottom: 1px solid #1a1a2e; }
-        #log-area .log-entry .time { color: #666; }
-        #log-area .log-entry .msg { color: #aaa; }
-        #log-area .log-entry.error .msg { color: #e53e3e; }
-        #log-area .log-entry.success .msg { color: #38a169; }
     </style>
 </head>
 <body>
@@ -36,20 +30,16 @@
             <span class="item"><span class="dot" style="background:#38a169;"></span> Norme</span>
             <span class="item"><span class="dot" style="background:#ed8936;"></span> Recommandation</span>
             <span class="item"><span class="dot" style="background:#9f7aea;"></span> Guide</span>
-            <span class="item" style="color:#666;">● taille = poids</span>
-        </div>
-        <div id="log-area">
-            <div class="log-entry"><span class="time">[init]</span> <span class="msg">Chargement...</span></div>
         </div>
     </div>
 
     <script>
-        // === DONNÉES DE TEST (3 nœuds) ===
-        const TEST_DATA = {
+        // ========== DONNÉES DE TEST (3 nœuds) ==========
+        const graphData = {
             nodes: [
-                { id: "node1", title: "RGPD", ref: "RGPD", theme: "numerique", weight: 95, source: "eurlex" },
-                { id: "node2", title: "NIS2", ref: "NIS2", theme: "numerique", weight: 85, source: "eurlex" },
-                { id: "node3", title: "ANSSI", ref: "ANSSI", theme: "numerique", weight: 80, source: "anssi" }
+                { id: "node1", title: "RGPD", ref: "RGPD", theme: "numerique", weight: 95 },
+                { id: "node2", title: "NIS2", ref: "NIS2", theme: "numerique", weight: 85 },
+                { id: "node3", title: "ANSSI", ref: "ANSSI", theme: "numerique", weight: 80 }
             ],
             links: [
                 { source: "node1", target: "node2", type: "se_chevauche", label: "RGPD / NIS2" },
@@ -57,32 +47,13 @@
             ]
         };
 
-        let graphData = TEST_DATA;  // on utilise les données de test
-
-        function addLog(msg, type = 'info') {
-            const area = document.getElementById('log-area');
-            const entry = document.createElement('div');
-            entry.className = `log-entry ${type}`;
-            const now = new Date().toLocaleTimeString();
-            entry.innerHTML = `<span class="time">[${now}]</span> <span class="msg">${msg}</span>`;
-            area.appendChild(entry);
-            area.scrollTop = area.scrollHeight;
-            console.log(`[${type}] ${msg}`);
-        }
-
         function renderGraph() {
             const container = document.getElementById('graph-container');
             const width = container.clientWidth;
             const height = container.clientHeight;
 
+            // Nettoyer l'ancien SVG
             d3.select("#graph-container svg").remove();
-
-            if (!graphData.nodes || graphData.nodes.length === 0) {
-                addLog('⚠️ Aucun nœud à afficher', 'error');
-                return;
-            }
-
-            addLog(`🎨 Rendu avec ${graphData.nodes.length} nœuds`, 'info');
 
             const svg = d3.select("#graph-container")
                 .append("svg")
@@ -93,12 +64,14 @@
 
             const g = svg.append("g");
 
+            // Simulation
             const simulation = d3.forceSimulation(graphData.nodes)
                 .force("link", d3.forceLink(graphData.links).id(d => d.id).distance(200))
                 .force("charge", d3.forceManyBody().strength(-300))
                 .force("center", d3.forceCenter(width/2, height/2))
-                .force("collide", d3.forceCollide().radius(d => 30));
+                .force("collide", d3.forceCollide().radius(30));
 
+            // Liens
             const link = g.append("g")
                 .selectAll("line")
                 .data(graphData.links)
@@ -107,11 +80,12 @@
                 .attr("stroke-opacity", 0.6)
                 .attr("stroke-width", 2);
 
+            // Nœuds
             const node = g.append("g")
                 .selectAll("circle")
                 .data(graphData.nodes)
                 .enter().append("circle")
-                .attr("r", 25)
+                .attr("r", 28)
                 .attr("fill", "#4f8cf7")
                 .attr("stroke", "#ffffff")
                 .attr("stroke-width", 2)
@@ -122,17 +96,20 @@
                     .on("end", (e,d) => { if (!e.active) simulation.alphaTarget(0); d.fx = null; d.fy = null; })
                 );
 
+            // Labels
             const label = g.append("g")
                 .selectAll("text")
                 .data(graphData.nodes)
                 .enter().append("text")
                 .text(d => d.title)
                 .attr("fill", "#fff")
-                .attr("font-size", "12px")
+                .attr("font-size", "13px")
+                .attr("font-weight", "600")
                 .attr("text-anchor", "middle")
                 .attr("dy", "0.35em")
                 .style("pointer-events", "none");
 
+            // Mise à jour de la simulation
             simulation.on("tick", () => {
                 link
                     .attr("x1", d => d.source.x)
@@ -146,14 +123,9 @@
                     .attr("x", d => d.x)
                     .attr("y", d => d.y);
             });
-
-            addLog('✅ Rendu terminé', 'success');
         }
 
-        window.addEventListener('resize', renderGraph);
-        renderGraph();
-
-        // Charger les tâches en attente (pour la sidebar)
+        // ========== Chargement des tâches en attente ==========
         async function loadPending() {
             try {
                 const resp = await fetch('/api/pending');
@@ -192,6 +164,9 @@
             } catch (e) { alert('Erreur: ' + e.message); }
         }
 
+        // ========== INIT ==========
+        window.addEventListener('resize', renderGraph);
+        renderGraph();
         loadPending();
     </script>
 </body>
