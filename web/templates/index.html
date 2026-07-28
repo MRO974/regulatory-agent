@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
-    <title>Regulatory Agent</title>
+    <title>Regulatory Agent - Debug</title>
     <script src="https://d3js.org/d3.v7.min.js"></script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -18,6 +18,13 @@
         #legend { margin-top: 20px; padding-top: 16px; border-top: 1px solid #2d2d44; font-size: 12px; color: #888; display: flex; flex-wrap: wrap; gap: 16px; }
         #legend .item { display: flex; align-items: center; gap: 8px; }
         #legend .dot { width: 12px; height: 12px; border-radius: 50%; }
+        #log-area { margin-top: 20px; padding-top: 12px; border-top: 1px solid #2d2d44; font-size: 11px; color: #555; max-height: 120px; overflow-y: auto; font-family: monospace; }
+        #log-area .log-entry { padding: 2px 0; border-bottom: 1px solid #1a1a2e; }
+        #log-area .log-entry .time { color: #666; }
+        #log-area .log-entry .msg { color: #aaa; }
+        #log-area .log-entry.error .msg { color: #e53e3e; }
+        #log-area .log-entry.success .msg { color: #38a169; }
+        #debug-raw { margin-top: 10px; padding: 10px; background: #0a0a0f; border-radius: 8px; font-size: 11px; color: #666; max-height: 200px; overflow-y: auto; font-family: monospace; white-space: pre-wrap; word-break: break-all; border: 1px solid #2d2d44; }
     </style>
 </head>
 <body>
@@ -30,12 +37,17 @@
             <span class="item"><span class="dot" style="background:#38a169;"></span> Norme</span>
             <span class="item"><span class="dot" style="background:#ed8936;"></span> Recommandation</span>
             <span class="item"><span class="dot" style="background:#9f7aea;"></span> Guide</span>
+            <span class="item" style="color:#666;">● taille = poids</span>
         </div>
+        <div id="log-area">
+            <div class="log-entry"><span class="time">[init]</span> <span class="msg">Chargement...</span></div>
+        </div>
+        <div id="debug-raw">📊 Données brutes : chargement...</div>
     </div>
 
     <script>
-        // ========== DONNÉES DE TEST (3 nœuds) ==========
-        const graphData = {
+        // ========== DONNÉES DE TEST ==========
+        const FALLBACK_GRAPH = {
             nodes: [
                 { id: "node1", title: "RGPD", ref: "RGPD", theme: "numerique", weight: 95 },
                 { id: "node2", title: "NIS2", ref: "NIS2", theme: "numerique", weight: 85 },
@@ -47,13 +59,71 @@
             ]
         };
 
+        const FALLBACK_TASKS = [
+            {
+                id: "task1",
+                type: "link_proposal",
+                data: { source: "node1", target: "node2", type: "se_chevauche", label: "RGPD / NIS2 : cybersécurité" },
+                priority: 2,
+                status: "pending"
+            },
+            {
+                id: "task2",
+                type: "link_proposal",
+                data: { source: "node1", target: "node3", type: "cite", label: "ANSSI renforce RGPD" },
+                priority: 1,
+                status: "pending"
+            },
+            {
+                id: "task3",
+                type: "pending_alert",
+                data: { ref: "RGPD", title: "RGPD", summary: "Nouvel article 32 renforcé." },
+                priority: 1,
+                status: "pending"
+            }
+        ];
+
+        let graphData = FALLBACK_GRAPH;
+        let pendingTasks = FALLBACK_TASKS;
+
+        function addLog(msg, type = 'info') {
+            const area = document.getElementById('log-area');
+            const entry = document.createElement('div');
+            entry.className = `log-entry ${type}`;
+            const now = new Date().toLocaleTimeString();
+            entry.innerHTML = `<span class="time">[${now}]</span> <span class="msg">${msg}</span>`;
+            area.appendChild(entry);
+            area.scrollTop = area.scrollHeight;
+            console.log(`[${type}] ${msg}`);
+        }
+
+        function setDebugRaw(data) {
+            document.getElementById('debug-raw').textContent = '📊 Données brutes :\n' + JSON.stringify(data, null, 2);
+        }
+
+        // ========== RENDU DU GRAPHE ==========
         function renderGraph() {
             const container = document.getElementById('graph-container');
-            const width = container.clientWidth;
-            const height = container.clientHeight;
+            const width = container.clientWidth || window.innerWidth * 0.75;
+            const height = container.clientHeight || window.innerHeight * 0.9;
 
-            // Nettoyer l'ancien SVG
             d3.select("#graph-container svg").remove();
+
+            if (!graphData.nodes || graphData.nodes.length === 0) {
+                addLog('⚠️ Aucun nœud à afficher', 'error');
+                return;
+            }
+
+            const colorMap = {
+                'assurances': '#ed8936',
+                'securite': '#e53e3e',
+                'sante': '#38a169',
+                'numerique': '#4f8cf7',
+                'environnement': '#48bb78',
+                'energie': '#ed64a6',
+                'qualite': '#9f7aea',
+                'autre': '#a0aec0'
+            };
 
             const svg = d3.select("#graph-container")
                 .append("svg")
@@ -64,31 +134,28 @@
 
             const g = svg.append("g");
 
-            // Simulation
             const simulation = d3.forceSimulation(graphData.nodes)
-                .force("link", d3.forceLink(graphData.links).id(d => d.id).distance(200))
-                .force("charge", d3.forceManyBody().strength(-300))
+                .force("link", d3.forceLink(graphData.links).id(d => d.id).distance(180))
+                .force("charge", d3.forceManyBody().strength(-400))
                 .force("center", d3.forceCenter(width/2, height/2))
-                .force("collide", d3.forceCollide().radius(30));
+                .force("collide", d3.forceCollide().radius(d => Math.sqrt(d.weight || 50) * 0.7 + 14));
 
-            // Liens
             const link = g.append("g")
                 .selectAll("line")
                 .data(graphData.links)
                 .enter().append("line")
                 .attr("stroke", "#4a4a6a")
                 .attr("stroke-opacity", 0.6)
-                .attr("stroke-width", 2);
+                .attr("stroke-width", 1.5);
 
-            // Nœuds
             const node = g.append("g")
                 .selectAll("circle")
                 .data(graphData.nodes)
                 .enter().append("circle")
-                .attr("r", 28)
-                .attr("fill", "#4f8cf7")
+                .attr("r", d => Math.sqrt(d.weight || 50) * 0.7 + 10)
+                .attr("fill", d => colorMap[d.theme] || '#ffffff')
                 .attr("stroke", "#ffffff")
-                .attr("stroke-width", 2)
+                .attr("stroke-width", 1.5)
                 .style("cursor", "pointer")
                 .call(d3.drag()
                     .on("start", (e,d) => { if (!e.active) simulation.alphaTarget(0.3).restart(); d.fx = d.x; d.fy = d.y; })
@@ -96,20 +163,38 @@
                     .on("end", (e,d) => { if (!e.active) simulation.alphaTarget(0); d.fx = null; d.fy = null; })
                 );
 
-            // Labels
             const label = g.append("g")
                 .selectAll("text")
                 .data(graphData.nodes)
                 .enter().append("text")
-                .text(d => d.title)
+                .text(d => d.title.length > 15 ? d.title.slice(0, 12) + '…' : d.title)
                 .attr("fill", "#fff")
-                .attr("font-size", "13px")
-                .attr("font-weight", "600")
+                .attr("font-size", "10px")
+                .attr("font-weight", "500")
                 .attr("text-anchor", "middle")
                 .attr("dy", "0.35em")
                 .style("pointer-events", "none");
 
-            // Mise à jour de la simulation
+            const tooltip = d3.select("body").append("div")
+                .style("position", "absolute")
+                .style("background", "#1a1a2e")
+                .style("border", "1px solid #4a4a6a")
+                .style("border-radius", "8px")
+                .style("padding", "10px")
+                .style("color", "#e0e0e0")
+                .style("font-size", "13px")
+                .style("pointer-events", "none")
+                .style("display", "none")
+                .style("z-index", "100")
+                .style("box-shadow", "0 8px 20px rgba(0,0,0,0.6)");
+
+            node.on("mouseover", (e,d) => {
+                tooltip.html(`<strong>${d.title}</strong><br>${d.ref} · Poids ${d.weight}`)
+                    .style("display", "block")
+                    .style("left", (e.pageX + 12) + "px")
+                    .style("top", (e.pageY - 10) + "px");
+            }).on("mouseout", () => tooltip.style("display", "none"));
+
             simulation.on("tick", () => {
                 link
                     .attr("x1", d => d.source.x)
@@ -125,49 +210,123 @@
             });
         }
 
-        // ========== Chargement des tâches en attente ==========
-        async function loadPending() {
-            try {
-                const resp = await fetch('/api/pending');
-                const tasks = await resp.json();
-                const container = document.getElementById('pending-list');
-                if (tasks.length === 0) {
-                    container.innerHTML = '<div class="empty-state">✅ Aucune tâche en attente.</div>';
-                    return;
-                }
-                container.innerHTML = tasks.map(t => `
-                    <div class="task-card">
-                        <div style="font-weight:bold;">${t.type === 'link_proposal' ? '🔗 Proposition de lien' : '🔔 Alerte'}</div>
-                        <div style="font-size:13px;color:#aaa;">${t.data.label || t.data.summary || t.data.ref}</div>
-                        <div>
-                            <button class="btn btn-approve" onclick="approve('${t.id}')">✅ Approuver</button>
-                            <button class="btn btn-reject" onclick="reject('${t.id}')">❌ Rejeter</button>
-                        </div>
+        // ========== RENDU DES TÂCHES ==========
+        function renderPending() {
+            const container = document.getElementById('pending-list');
+            const pending = pendingTasks.filter(t => t.status === "pending");
+
+            setDebugRaw(pending);
+
+            if (pending.length === 0) {
+                container.innerHTML = '<div class="empty-state">✅ Aucune tâche en attente.</div>';
+                return;
+            }
+
+            container.innerHTML = pending.map(t => `
+                <div class="task-card">
+                    <div class="task-type">
+                        ${t.type === 'link_proposal' ? '🔗 Proposition de lien' : '🔔 Alerte réglementaire'}
+                        <span class="badge">Priorité ${t.priority}</span>
                     </div>
-                `).join('');
-            } catch (e) {
-                console.error(e);
+                    <div class="task-desc">${t.data.label || t.data.summary || t.data.ref}</div>
+                    <div class="task-actions">
+                        <button class="btn btn-approve" onclick="approve('${t.id}')">✅ Approuver</button>
+                        <button class="btn btn-reject" onclick="reject('${t.id}')">❌ Rejeter</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // ========== ACTIONS ==========
+        function approve(id) {
+            const task = pendingTasks.find(t => t.id === id);
+            if (task) {
+                task.status = "approved";
+                addLog(`✅ Tâche ${id} approuvée`, 'success');
+                renderPending();
+                if (task.type === "link_proposal") {
+                    const link = {
+                        source: task.data.source,
+                        target: task.data.target,
+                        type: task.data.type,
+                        label: task.data.label
+                    };
+                    if (!graphData.links.find(l => l.source === link.source && l.target === link.target)) {
+                        graphData.links.push(link);
+                        renderGraph();
+                        addLog(`🔗 Lien ajouté : ${link.source} → ${link.target}`, 'success');
+                    }
+                }
             }
         }
 
-        async function approve(id) {
-            try {
-                await fetch(`/api/approve/${id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
-                loadPending();
-            } catch (e) { alert('Erreur: ' + e.message); }
+        function reject(id) {
+            const task = pendingTasks.find(t => t.id === id);
+            if (task) {
+                task.status = "rejected";
+                addLog(`❌ Tâche ${id} rejetée`, 'info');
+                renderPending();
+            }
         }
 
-        async function reject(id) {
+        // ========== CHARGEMENT DES DONNÉES ==========
+        async function loadGraphData() {
+            await new Promise(resolve => {
+                const check = () => {
+                    const c = document.getElementById('graph-container');
+                    if (c.clientWidth > 0 && c.clientHeight > 0) resolve();
+                    else requestAnimationFrame(check);
+                };
+                check();
+            });
+
             try {
-                await fetch(`/api/reject/${id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
-                loadPending();
-            } catch (e) { alert('Erreur: ' + e.message); }
+                const resp = await fetch('/api/graph');
+                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                const data = await resp.json();
+                if (data.nodes && data.nodes.length > 0) {
+                    graphData = data;
+                    addLog(`✅ Données graphe : ${data.nodes.length} nœuds (API)`, 'success');
+                } else {
+                    addLog('⚠️ API vide, fallback graphe', 'error');
+                    graphData = FALLBACK_GRAPH;
+                }
+            } catch (e) {
+                addLog(`❌ Erreur API: ${e.message} - fallback graphe`, 'error');
+                graphData = FALLBACK_GRAPH;
+            }
+            renderGraph();
+        }
+
+        async function loadPendingTasks() {
+            try {
+                const resp = await fetch('/api/pending');
+                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                const data = await resp.json();
+                if (data && data.length > 0) {
+                    pendingTasks = data;
+                    addLog(`✅ ${data.length} tâches (API)`, 'success');
+                } else {
+                    addLog('⚠️ API tâches vide, fallback', 'error');
+                    pendingTasks = FALLBACK_TASKS;
+                }
+            } catch (e) {
+                addLog(`❌ Erreur API tâches: ${e.message} - fallback`, 'error');
+                pendingTasks = FALLBACK_TASKS;
+            }
+            renderPending();
         }
 
         // ========== INIT ==========
-        window.addEventListener('resize', renderGraph);
-        renderGraph();
-        loadPending();
+        window.addEventListener("DOMContentLoaded", () => {
+            addLog('🚀 Initialisation', 'info');
+            loadGraphData();
+            loadPendingTasks();
+        });
+
+        window.addEventListener('resize', () => {
+            renderGraph();
+        });
     </script>
 </body>
 </html>
