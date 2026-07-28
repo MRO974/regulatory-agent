@@ -15,7 +15,7 @@ logging.basicConfig(
     format='%(asctime)s - %(levelname)s - %(message)s',
     handlers=[
         logging.FileHandler("logs/app.log", encoding='utf-8'),
-        logging.StreamHandler()  # pour voir aussi dans la console
+        logging.StreamHandler()
     ]
 )
 logger = logging.getLogger(__name__)
@@ -23,48 +23,70 @@ logger = logging.getLogger(__name__)
 app = Flask(__name__, template_folder='web/templates')
 CORS(app)
 
-graph_db = GraphDB()
-task_mgr = TaskManager()
+# ========== DONNÉES EN DUR POUR TEST ==========
+HARDCODED_GRAPH = {
+    "nodes": [
+        {"id": "RGPD", "title": "RGPD", "ref": "RGPD", "theme": "numerique", "weight": 95},
+        {"id": "NIS2", "title": "NIS2", "ref": "NIS2", "theme": "numerique", "weight": 85},
+        {"id": "ANSSI", "title": "ANSSI", "ref": "ANSSI", "theme": "numerique", "weight": 80}
+    ],
+    "links": [
+        {"source": "RGPD", "target": "NIS2", "type": "se_chevauche", "label": "RGPD / NIS2"},
+        {"source": "RGPD", "target": "ANSSI", "type": "cite", "label": "ANSSI renforce RGPD"}
+    ]
+}
 
+HARDCODED_PENDING = [
+    {
+        "id": "task1",
+        "type": "link_proposal",
+        "data": {"source": "RGPD", "target": "NIS2", "type": "se_chevauche", "label": "RGPD / NIS2 : cybersécurité"},
+        "priority": 2,
+        "status": "pending"
+    },
+    {
+        "id": "task2",
+        "type": "link_proposal",
+        "data": {"source": "RGPD", "target": "ANSSI", "type": "cite", "label": "ANSSI renforce RGPD"},
+        "priority": 1,
+        "status": "pending"
+    },
+    {
+        "id": "task3",
+        "type": "pending_alert",
+        "data": {"ref": "RGPD", "title": "RGPD", "summary": "Nouvel article 32 renforcé."},
+        "priority": 1,
+        "status": "pending"
+    }
+]
+
+# ========== ROUTES ==========
 @app.route('/')
 def index():
-    logger.info("Accès à la page principale")
     return render_template('index.html')
 
 @app.route('/api/graph')
 def get_graph():
-    data = graph_db.load()
-    logger.info(f"API /graph : {len(data.get('nodes', []))} nœuds, {len(data.get('links', []))} liens")
-    return jsonify(data)
+    # Retourne les données en dur (pour test)
+    logger.info("📊 /api/graph appelée - retourne données en dur")
+    return jsonify(HARDCODED_GRAPH)
 
 @app.route('/api/pending')
 def get_pending():
-    tasks = task_mgr.get_pending()
-    logger.info(f"API /pending : {len(tasks)} tâches en attente")
-    return jsonify(tasks)
+    logger.info("📋 /api/pending appelée - retourne données en dur")
+    return jsonify(HARDCODED_PENDING)
 
 @app.route('/api/approve/<task_id>', methods=['POST'])
 def approve(task_id):
-    logger.info(f"Approbation demandée pour la tâche {task_id}")
-    data = request.json or {}
-    task = task_mgr.approve(task_id, reviewer=data.get('reviewer', 'test'))
-    if task and task["type"] == "link_proposal":
-        d = task["data"]
-        added = graph_db.add_link(d["source"], d["target"], d["type"], d["label"])
-        logger.info(f"Lien ajouté : {d['source']} -> {d['target']} ({d['type']})")
-        return jsonify({"status": "approved", "link_added": added})
-    logger.info(f"Tâche {task_id} approuvée (pas de lien)")
+    # Pour l'instant, on simule une approbation
+    logger.info(f"✅ Approbation demandée pour {task_id}")
     return jsonify({"status": "approved"})
 
 @app.route('/api/reject/<task_id>', methods=['POST'])
 def reject(task_id):
-    logger.info(f"Rejet demandé pour la tâche {task_id}")
-    data = request.json or {}
-    task_mgr.reject(task_id, reviewer=data.get('reviewer', 'test'))
-    logger.info(f"Tâche {task_id} rejetée")
+    logger.info(f"❌ Rejet demandé pour {task_id}")
     return jsonify({"status": "rejected"})
 
 if __name__ == '__main__':
-    from config import PORT
-    logger.info(f"Démarrage du serveur sur le port {PORT}")
-    app.run(debug=True, port=PORT)
+    logger.info("🚀 Démarrage du serveur sur http://127.0.0.1:5000")
+    app.run(debug=True, port=5000, host='127.0.0.1')
